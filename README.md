@@ -22,7 +22,7 @@
 
 | 场景 / 报错 | 记录 | 内容与当前阶段 |
 | --- | --- | --- |
-| Intel J1900 NAS 安装 Ubuntu Server 26.04.1，`failed to register the EFI boot entry: Input/output error` | [UEFI GRUB 安装失败与修复（阶段 1）](./Linux/Ubuntu-Server-J1900-UEFI-GRUB-Install/README.md) | 已验证 `--no-nvram --removable` 修复及 SSD 启动、本地登录；网络、SSH、Docker、Samba 等待后续补充 |
+| Intel J1900 NAS 安装 Ubuntu Server 26.04.1、UEFI GRUB 故障、DHCP 网络与 SSH | [Ubuntu Server 安装、网络与 SSH 配置记录（阶段 1–2）](./Linux/Ubuntu-Server-J1900-UEFI-GRUB-Install/README.md) | 已验证 UEFI 回退启动修复、DHCP 获取地址、APT 在线源恢复及 Windows SSH 登录；路由器 DHCP 静态绑定已由用户确认；系统升级与 Docker/Samba 等待后续 |
 
 ## 目录约定
 
