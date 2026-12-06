@@ -1,9 +1,9 @@
-# Intel J1900 小型 NAS 安装 Ubuntu Server 26.04.1：UEFI GRUB 写入失败与修复（阶段性记录）
+# Intel J1900 小型 NAS：Ubuntu Server 26.04.1 安装、网络与 SSH 配置记录
 
-> **记录日期：** 2026-11-23  
-> **阶段状态：** 基础系统已从内部 SSD 正常启动，`nasadmin` 本地登录成功；**网络、SSH 和 NAS 应用部署尚未完成**。  
-> **关键结论：** 首次安装失败的直接原因是 GRUB 向主板 UEFI NVRAM 注册启动项时发生 `Input/output error`。通过 chroot 在 SSD 上执行 `grub-install --no-nvram --removable`，成功创建 EFI 回退启动文件，并已通过实际重启验证。  
-> **适用边界：** 本文基于这台设备的现场截图、安装日志和实测反馈整理；不是所有 J1900 主板的通用 BIOS 设置。文中区分**已执行/已验证**与**待办/建议**。文中不包含账户密码。
+> **记录日期：** 2026-11-23 至 2026-12-06  
+> **阶段状态：** Ubuntu Server 26.04.1 LTS 已从内部 SSD 启动；`enp1s0` 已通过 DHCP 获取 `192.168.1.113`；OpenSSH 已安装并验证可从 Windows SSH 登录；路由器 DHCP 静态绑定已由用户确认完成。系统批量升级及 Docker、Samba 等 NAS 应用尚未完成。  
+> **关键结论：** 安装阶段的 GRUB 故障通过 `grub-install --no-nvram --removable` 绕开 UEFI NVRAM 写入并验证启动；后续修复了 Netplan DHCP 与 APT 软件源，完成 SSH 远程登录，并将 NAS 的 MAC 地址绑定到固定 DHCP 地址。  
+> **适用边界：** 本文基于这台设备的现场截图、安装日志和实测反馈整理；不是所有 J1900 主板的通用 BIOS 设置。文中区分**已执行/已验证**、**用户确认**与**待办/建议**。文中不包含账户密码。
 
 ## 1. 目的与环境
 
@@ -19,7 +19,7 @@
 | 目标系统盘 | BIWIN SSD，安装向导识别容量 29.50 GB（约 32 GB 级别） |
 | 网络接口 | `enp1s0`：Realtek 千兆网卡；安装时另识别 `usb0`：小米手机 RNDIS USB 共享 |
 | 最终本地账户 | `nasadmin`（现场手动创建） |
-| 网络现状 | 本次未完成联网，最终决定等待安装路由器后配置 |
+| 网络现状 | 安装阶段未联网；2026-12-06 已接入路由器，通过 DHCP 获取 `192.168.1.113`，并完成路由器 DHCP 静态绑定 |
 
 **未确认信息：** Rufus 最终采用的具体分区方案（MBR/GPT）、整机内存容量、主板精确型号均没有现场验证记录；不凭 CPU 型号推断这些配置。
 
@@ -282,7 +282,7 @@ uid=1000(nasadmin) gid=1000(nasadmin) groups=1000(nasadmin),27(sudo)
 
 并已通过 `cat /etc/os-release` 验证为 Ubuntu 26.04.1 LTS（Resolve Raccoon）。这证明**基础系统已从 SSD 启动、账户可登录、sudo 组存在**，但不等于所有安装器后续任务都已完成。
 
-## 6. 本阶段网络检查与最终决定
+## 6. 首次启动后的初始网络检查（2026-11-23，历史状态）
 
 首次成功登录后的现场命令：
 
@@ -317,16 +317,21 @@ sudo poweroff
 
 对话没有获得最终关机命令执行输出，因此只记录为**已提供操作方法**，不宣称已验证关机过程。
 
-## 7. 下次继续配置：待办清单（均未完成）
+## 7. 当前待办清单（截至 2026-12-06）
 
-- [ ] **路由器接入与链路：** NAS 用网线连接路由器，查看 `ip -br addr`、`ip route`；检查 `/etc/netplan/00-installer-config.yaml`，先确认 DHCP 正常获取 IP 与网关。
-- [ ] **网络连通性：** 测试网关连通、DNS 和外网访问；不要把“网卡 UP”单独视为已联网。
-- [ ] **修复可能中断的软件包配置：** 根据实际检查结果决定是否执行 `sudo dpkg --audit`、`sudo dpkg --configure -a`、`sudo apt update`、`sudo apt -f install`；这几项**目前尚未执行**，联网后按错误情况处理。
-- [ ] **安装 SSH：** 联网后安装 `openssh-server`，使用 `systemctl status ssh` 检查，并从 Windows 使用 `ssh nasadmin@<实际NAS地址>` 验证；后续建议配置密钥认证与必要的防火墙规则。
-- [ ] **主机名：** 当前显示 `localhost.localdomain`，按需改为 `ubuntu-nas` 并核对 `/etc/hosts`。
-- [ ] **启动与存储健康：** 复核 `lsblk -f`、`findmnt /boot/efi`、`df -h`，确认 UEFI 回退启动在下一次重启仍正常；适当检查 SSD 健康状态。系统盘容量约 32 GB，避免把大量容器数据直接堆在系统盘。
-- [ ] **基础服务与插件：** 根据真实需求安装、验证 Docker、Samba、Cockpit、Portainer 等；本阶段**均未安装**。
-- [ ] **补充验证结果：** 保存网络、SSH、软件包、服务自启动及备份方案的实际输出，回到本篇文档增补“后续阶段”，不另建重复记录。
+- [x] **基础系统安装与 UEFI 启动：** Ubuntu Server 26.04.1 LTS 已从 BIWIN SSD 启动，`nasadmin` 本地登录成功。
+- [x] **有线网络与 DHCP：** `enp1s0` 已通过 DHCP 获取 `192.168.1.113/24`，默认网关为 `192.168.1.1`。
+- [x] **路由器 DHCP 静态绑定：** 用户已确认将网卡 MAC `00:E0:70:7E:E0:32` 绑定到 `192.168.1.113`。
+- [x] **APT 软件源：** 恢复在线 Ubuntu 软件源并停用安装介质 CD-ROM 源；`sudo apt update` 已成功。
+- [x] **软件包状态检查：** `sudo dpkg --audit` 未报告待处理问题。
+- [x] **SSH：** 已安装 `openssh-server`，启用 `ssh.socket`，并从 Windows 成功登录。
+- [ ] **系统升级：** MOTD 后续提示有 210 项更新（其中 162 项为标准安全更新）；尚无执行 `sudo apt upgrade` 并完成重启验证的记录。
+- [ ] **DHCP 绑定持久性复核：** 用户已确认路由器绑定条目创建成功；建议在 NAS 重启或重新获取租约后，再次确认仍获得 `192.168.1.113`。该次重启验证尚未记录。
+- [ ] **主机名：** 当前会话仍显示 `localhost` / `localhost.localdomain`；曾建议改为 `ubuntu-nas`，但未确认已执行。
+- [ ] **NAS 应用：** Docker、Samba、Cockpit、Portainer 等均未在本记录中安装或验证。
+- [ ] **后续维护：** 根据实际需求完成系统更新、备份、存储健康检查及必要的安全加固。
+
+> 早期提出的 Windows 与 NAS 网线直连示例地址 `192.168.50.1/24`、`192.168.50.2/24` 仅为备选方案，未实施；当前实际网络应以路由器 DHCP 地址 `192.168.1.0/24` 为准。
 
 ## 8. 复现要点与结论
 
@@ -337,10 +342,204 @@ sudo poweroff
 | 最初安装中断 | 已验证 | `grub-install` 注册 EFI 启动项时 I/O 错误 |
 | `--no-nvram --removable` 修复 | 已验证 | GRUB 返回成功，回退启动文件存在 |
 | 从 SSD 启动并登录 | 已验证 | `nasadmin` 正常登录，属于 sudo 组 |
-| 网络、SSH 与 NAS 软件 | 未完成 | 待路由器到位后继续 |
+| 网络与 SSH | 已验证 | DHCP 获取地址正常，OpenSSH 监听 22 端口，Windows SSH 登录成功 | 
+| 路由器 DHCP 静态绑定 | 用户确认完成 | `00:E0:70:7E:E0:32` → `192.168.1.113`；绑定后的重启续租验证待补充 | 
+| NAS 应用 | 未完成 | Docker、Samba 等尚未安装 |
 
 **本次最有价值的经验：** Ubuntu Server 安装器在末尾报错时，不应立即认定磁盘或系统镜像整体损坏。优先从 `/var/log/installer/curtin-install.log` 确认具体失败命令；对于 `failed to register the EFI boot entry: Input/output error`，在核实目标盘及挂载点后，可尝试 `chroot` 中的 `grub-install --no-nvram --removable`，再以实际开机验证。切勿把这些命令无差别应用到其他设备。
 
+
+## 9. 接入路由器并配置 Netplan DHCP（2026-12-06）
+
+### 9.1 网卡与地址确认
+
+重新接入路由器后，在 NAS 本机执行：
+
+```bash
+whoami
+ip -br addr
+ip route
+```
+
+本次确认的关键结果：
+
+- 当前用户：`nasadmin`；
+- 有线网卡：`enp1s0`，状态为 `UP`；
+- IPv4 地址：`192.168.1.113/24`；
+- 默认网关：`192.168.1.1`；
+- 网卡 MAC 地址：`00:e0:70:7e:e0:32`。
+
+### 9.2 Netplan 配置
+
+配置文件为：
+
+```text
+/etc/netplan/00-installer-config.yaml
+```
+
+本次使用的关键配置如下（以网卡 MAC 匹配物理网卡，并通过 DHCP 获取 IPv4 地址）：
+
+```yaml
+network:
+  ethernets:
+    enp1s0:
+      match:
+        macaddress: 00:e0:70:7e:e0:32
+      set-name: enp1s0
+      dhcp4: true
+      optional: true
+  version: 2
+```
+
+配置权限并生成、应用 Netplan：
+
+```bash
+sudo chmod 600 /etc/netplan/00-installer-config.yaml
+sudo netplan generate
+sudo netplan apply
+ip -br addr
+ip route
+```
+
+应用后已观察到 `enp1s0` 处于 `UP` 状态并获得 `192.168.1.113/24`，默认路由指向 `192.168.1.1`。以上地址与接口状态有终端输出及后续截图支持。配置文件内容按当时操作记录整理，未在本次归档时从 NAS 再次逐字读取校验。
+
+## 10. 修复 APT 软件源并检查软件包状态
+
+### 10.1 问题现象
+
+首次安装时选择离线安装，安装后的软件源目录中存在：
+
+```text
+/etc/apt/sources.list.d/cdrom.sources
+/etc/apt/sources.list.d/ubuntu.sources.curtin.orig
+```
+
+同时 `/etc/apt/sources.list` 为空。此时需要恢复在线 Ubuntu 软件源，并避免 APT 继续尝试从安装 U 盘读取软件包。
+
+### 10.2 恢复在线软件源
+
+进入软件源目录：
+
+```bash
+cd /etc/apt/sources.list.d/
+```
+
+将安装器保留的 Ubuntu 源配置恢复为 APT 默认读取的文件名，并停用 CD-ROM 源：
+
+```bash
+sudo cp ubuntu.sources.curtin.orig ubuntu.sources
+sudo mv cdrom.sources cdrom.sources.bak
+```
+
+随后更新软件包索引：
+
+```bash
+sudo apt update
+```
+
+**实际结果：** `apt update` 成功下载约 36.0 MB 软件包索引，输出速度约 544 kB/s；当时提示有 203 个软件包可升级。后续登录提示中升级数量显示为 210（其中 162 项为标准安全更新），属于不同检查时点的提示数量。
+
+检查 dpkg 状态：
+
+```bash
+sudo dpkg --audit
+```
+
+**实际结果：** 未报告待处理或不完整的软件包状态。
+
+**注意：** 本次记录确认完成了软件源修复、`apt update` 和 `dpkg --audit`；没有执行完整系统升级的确认记录，不应将“更新索引成功”误写成“所有系统更新已安装”。
+
+### 10.3 与 APT 更新无关的 MOTD 提示
+
+后续登录提示中出现：
+
+```text
+Failed to connect to https://changelogs.ubuntu.com/meta-release-lts.
+Check your Internet connection or proxy settings.
+```
+
+该提示来自 Ubuntu 发行版信息检查。它与前述 `apt update` 成功、SSH 登录成功是不同的请求；当前证据不足以认定它导致 APT 软件源不可用，也没有记录到进一步修复该提示的操作。
+
+## 11. 安装并启用 OpenSSH
+
+### 11.1 安装服务端
+
+```bash
+sudo apt install openssh-server
+```
+
+安装完成后启用并启动 SSH socket：
+
+```bash
+sudo systemctl enable --now ssh.socket
+```
+
+检查状态：
+
+```bash
+systemctl status ssh.socket
+ss -lntp
+```
+
+**实际验证结果：**
+
+- `ssh.socket` 状态为 `active (listening)`，并已设置为 enabled；
+- TCP 22 端口监听在 `0.0.0.0:22` 与 `[::]:22`；
+- 从 Windows PowerShell 执行下列命令，已成功登录 NAS：
+
+```powershell
+ssh nasadmin@192.168.1.113
+```
+
+这证明当前局域网内的 SSH 远程登录可用。本文不记录登录密码或其他认证凭据。
+
+## 12. 路由器 DHCP 静态地址绑定
+
+用户随后在路由器管理后台完成 DHCP 静态地址绑定，并明确反馈绑定已完成。
+
+| 路由器绑定项目 | 值 |
+| --- | --- |
+| 设备备注（建议名称） | `Ubuntu-NAS` |
+| MAC 地址 | `00:E0:70:7E:E0:32` |
+| 保留 IPv4 地址 | `192.168.1.113` |
+| 默认网关 | `192.168.1.1` |
+| 子网 | `192.168.1.0/24` |
+
+绑定依据是 NAS 网卡 `enp1s0` 的 MAC 地址。通过路由器 DHCP 保留地址，使 NAS 继续使用 DHCP 自动获取网络参数，同时让路由器始终向该网卡分配同一个 IPv4 地址。
+
+**状态边界：** 用户已确认路由器中绑定配置完成；当前对话没有提供绑定后 NAS 重启、DHCP 续租并再次核验地址的结果。因此，绑定条目已完成，但持久性复核仍列为待办。
+
+## 13. 2026-12-06 当前运行状态与资源检查
+
+本次终端截图中执行了：
+
+```bash
+whoami
+ip -br addr
+free -h
+```
+
+观察结果：
+
+| 项目 | 现场结果 |
+| --- | --- |
+| 登录用户 | `nasadmin` |
+| 网卡 | `enp1s0 UP` |
+| IPv4 | `192.168.1.113/24` |
+| 系统负载 | 约 0.04 |
+| CPU 温度 | 约 42 ℃ |
+| 进程数 | 141 |
+| 根分区使用率 | 24.4%（约 27.83 GB 文件系统） |
+| 内存 | 总计约 3.2 GiB；已用约 493 MiB；可用约 2.7 GiB |
+| Swap | 约 3.7 GiB，截图中未使用 |
+
+该截图证明系统当前已正常登录、有线网络处于连接状态，资源占用较低。MOTD 显示 210 项可立即应用的更新，其中 162 项为标准安全更新；尚未记录完成这些更新的操作。
+
 ---
 
-**维护标记：** 此文为 **第 1 阶段：系统安装与 UEFI 引导修复**。后续网络/SSH/插件与 NAS 应用部署完成后，继续更新本文件并补充验证证据。
+**阶段状态总结（2026-12-06）：** Ubuntu 安装、UEFI GRUB 回退启动修复、DHCP 网络配置、APT 在线源恢复、OpenSSH 安装与 Windows SSH 登录均已完成；路由器 DHCP 静态绑定由用户确认完成。系统升级、绑定后重启续租复核、主机名调整和 NAS 应用部署仍待后续处理。
+
+
+---
+
+**维护标记：** 此文已记录 **第 1 阶段：系统安装与 UEFI 引导修复**，以及 **第 2 阶段：DHCP 网络、APT 软件源与 SSH 配置**。后续完成系统升级、DHCP 绑定后的重启复核或 NAS 应用部署时，继续更新本文件并补充验证证据。
