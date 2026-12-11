@@ -12,6 +12,12 @@
 | 无法读取或控制 Chrome、`nodeRepl.fetch request failed` | [Chrome 控制排查](./ChatGPT/Chrome-Control-nodeRepl-fetch-failed/README.md) | 记录当时 CUA Node 代理补丁；含 [修复脚本](./ChatGPT/Chrome-Control-nodeRepl-fetch-failed/Fix-ChatGPTChromeProxy.ps1) 与 [使用说明](./ChatGPT/Chrome-Control-nodeRepl-fetch-failed/USAGE.md) |
 | 无法启用远程控制、WebSocket `10060` | [远程控制超时排查](./ChatGPT/Remote-Control-WebSocket-10060/README.md) | 记录当时 TUN 权限失败与显式代理修复；固定端口方案应结合上面的当前配置记录阅读 |
 
+### Windows 与硬件故障
+
+| 场景 / 报错 | 记录 | 内容与当前阶段 |
+| --- | --- | --- |
+| DiskGenius 系统迁移后黑屏、整机卡死，PCIe 5.0 NVMe SSD 读写异常 | [PCIe 5.0 NVMe 系统盘黑屏与降速排查](./Windows/PCIe5-NVMe-System-Migration-Black-Screen/README.md) | 已验证 M2A 限制 Gen4 后 CHKDSK、新系统启动及测速恢复正常；Gen5 根因待定位 |
+
 ### Windows 与设备互联
 
 | 场景 / 报错 | 记录 | 内容 |
@@ -35,7 +41,7 @@
     └── assets/         # 本问题使用的图片等附件，按需创建
 ```
 
-沿用现有的 `ChatGPT/`、`Windows-iPad/` 分类与文章路径。问题较多时再按需增加分类索引，避免首页不断堆叠排查全文。
+沿用现有的 `ChatGPT/`、`Windows-iPad/`、`Linux/` 分类与文章路径；Windows 系统及硬件故障归入 `Windows/`。问题较多时再按需增加分类索引，避免首页不断堆叠排查全文。
 
 ## 后续维护规则
 
